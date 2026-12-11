@@ -1,0 +1,460 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'altarykh69@gmail.com';
+    }
+
+    function isAdmin() {
+      return isAdminEmail() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.nativeLanguageCode is string && data.nativeLanguageCode.size() >= 2 && data.nativeLanguageCode.size() <= 10 &&
+             data.activeTargetLanguageCode is string && data.activeTargetLanguageCode.size() >= 2 && data.activeTargetLanguageCode.size() <= 10 &&
+             data.enrolledLanguages is list && data.enrolledLanguages.size() >= 1 && data.enrolledLanguages.size() <= 15 &&
+             data.enrolledLanguages[0] is string &&
+             data.cefrLevel in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+             data.placementCompleted is bool &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.hearts is int && data.hearts >= 0 && data.hearts <= 5 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.streakFreezeCount is int && data.streakFreezeCount >= 0 && data.streakFreezeCount <= 10 &&
+             data.lastActiveDate is string && data.lastActiveDate.size() <= 20 &&
+             data.lessonsCompletedCount is int && data.lessonsCompletedCount >= 0 &&
+             data.wordsLearnedCount is int && data.wordsLearnedCount >= 0 &&
+             data.leaderboardOptIn is bool &&
+             data.league is string && data.league.size() >= 1 && data.league.size() <= 30 &&
+             data.notificationsEnabled is bool &&
+             data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
+             data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.targetLanguageCode is string && data.targetLanguageCode.size() >= 2 && data.targetLanguageCode.size() <= 10 &&
+             data.cefrLevel in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+             data.xp is int && data.xp >= 0 &&
+             data.dailyXp is int && data.dailyXp >= 0 &&
+             data.weeklyXp is int && data.weeklyXp >= 0 &&
+             data.streakDays is int && data.streakDays >= 0 &&
+             data.league is string && data.league.size() >= 1 && data.league.size() <= 30 &&
+             data.visible is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLessonProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.unitId is string && data.unitId.size() >= 1 && data.unitId.size() <= 80 &&
+             data.lessonId is string && data.lessonId.size() >= 1 && data.lessonId.size() <= 80 &&
+             data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000 &&
+             data.completed is bool &&
+             data.attempts is int && data.attempts >= 1 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVocabulary(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.term is string && data.term.size() >= 1 && data.term.size() <= 120 &&
+             data.translation is string && data.translation.size() >= 1 && data.translation.size() <= 200 &&
+             data.phonetic is string && data.phonetic.size() <= 120 &&
+             data.exampleSentence is string && data.exampleSentence.size() <= 400 &&
+             data.topic is string && data.topic.size() <= 60 &&
+             data.difficulty in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+             data.favorite is bool &&
+             data.srsIntervalDays is int && data.srsIntervalDays >= 0 && data.srsIntervalDays <= 3650 &&
+             (data.srsEaseFactor is float || data.srsEaseFactor is int) && data.srsEaseFactor >= 1.3 && data.srsEaseFactor <= 5.0 &&
+             data.nextReviewEpochDay is int && data.nextReviewEpochDay >= 0 &&
+             data.reviewCount is int && data.reviewCount >= 0 &&
+             data.learnedDate is string && data.learnedDate.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyTask(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 80 &&
+             data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20 &&
+             data.progress is int && data.progress >= 0 &&
+             data.target is int && data.target >= 1 &&
+             data.claimed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivityLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.detail is string && data.detail.size() <= 500 &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.persona is string && data.persona.size() >= 1 && data.persona.size() <= 60 &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 100 &&
+             data.level is string && data.level.size() >= 2 && data.level.size() <= 10 &&
+             data.summary is string && data.summary.size() <= 400 &&
+             data.messages is list && data.messages.size() <= 100 &&
+             (data.messages.size() == 0 || data.messages[0] is map) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFriend(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.friendUid is string && data.friendUid.size() >= 1 && data.friendUid.size() <= 128 &&
+             data.friendName is string && data.friendName.size() >= 1 && data.friendName.size() <= 60 &&
+             data.friendLanguage is string && data.friendLanguage.size() >= 2 && data.friendLanguage.size() <= 10 &&
+             data.friendXp is int && data.friendXp >= 0 &&
+             data.friendStreak is int && data.friendStreak >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAchievement(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.badgeId is string && data.badgeId.size() >= 1 && data.badgeId.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.xpReward is int && data.xpReward >= 0 &&
+             data.unlockedDate is string && data.unlockedDate.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 300 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.read is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomContent(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.contentType in ['lesson', 'question', 'story', 'language', 'vocab'] &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             data.translation is string && data.translation.size() <= 500 &&
+             data.level in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+             data.published is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReport(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 120 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+             data.status in ['open', 'resolved'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdminEmail();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'nativeLanguageCode', 'activeTargetLanguageCode',
+                         'enrolledLanguages', 'cefrLevel', 'placementCompleted', 'xp', 'hearts',
+                         'streakDays', 'streakFreezeCount', 'lastActiveDate', 'lessonsCompletedCount',
+                         'wordsLearnedCount', 'leaderboardOptIn', 'league', 'notificationsEnabled',
+                         'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'photoUrl', 'nativeLanguageCode', 'activeTargetLanguageCode',
+                         'enrolledLanguages', 'cefrLevel', 'placementCompleted', 'xp', 'hearts',
+                         'streakDays', 'streakFreezeCount', 'lastActiveDate', 'lessonsCompletedCount',
+                         'wordsLearnedCount', 'leaderboardOptIn', 'league', 'notificationsEnabled',
+                         'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'photoUrl', 'nativeLanguageCode', 'activeTargetLanguageCode',
+                         'enrolledLanguages', 'cefrLevel', 'placementCompleted', 'xp', 'hearts',
+                         'streakDays', 'streakFreezeCount', 'lastActiveDate', 'lessonsCompletedCount',
+                         'wordsLearnedCount', 'leaderboardOptIn', 'league', 'notificationsEnabled',
+                         'reminderHour', 'reminderMinute', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Subcollection: lessonProgress
+      match /lessonProgress/{progressId} {
+        allow get: if isValidId(userId) && isValidId(progressId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(progressId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'languageCode', 'unitId', 'lessonId', 'scorePercent', 'xpEarned', 'completed', 'attempts', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'languageCode', 'unitId', 'lessonId', 'scorePercent', 'xpEarned', 'completed', 'attempts', 'createdAt', 'updatedAt']) &&
+                         isValidLessonProgress(incoming());
+        allow update: if isValidId(userId) && isValidId(progressId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLessonProgress(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['scorePercent', 'xpEarned', 'completed', 'attempts', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(progressId) && isOwner(userId);
+      }
+
+      // Subcollection: vocabulary
+      match /vocabulary/{wordId} {
+        allow get: if isValidId(userId) && isValidId(wordId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(wordId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'languageCode', 'term', 'translation', 'phonetic', 'exampleSentence',
+                           'topic', 'difficulty', 'favorite', 'srsIntervalDays', 'srsEaseFactor',
+                           'nextReviewEpochDay', 'reviewCount', 'learnedDate', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'languageCode', 'term', 'translation', 'phonetic', 'exampleSentence',
+                           'topic', 'difficulty', 'favorite', 'srsIntervalDays', 'srsEaseFactor',
+                           'nextReviewEpochDay', 'reviewCount', 'learnedDate', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVocabulary(incoming());
+        allow update: if isValidId(userId) && isValidId(wordId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidVocabulary(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'favorite', 'srsIntervalDays', 'srsEaseFactor', 'nextReviewEpochDay', 'reviewCount', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(userId) && isValidId(wordId) && isOwner(userId);
+      }
+
+      // Subcollection: dailyTasks
+      match /dailyTasks/{taskKey} {
+        allow get: if isValidId(userId) && isValidId(taskKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(taskKey) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'taskId', 'dateKey', 'progress', 'target', 'claimed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'taskId', 'dateKey', 'progress', 'target', 'claimed', 'createdAt', 'updatedAt']) &&
+                         isValidDailyTask(incoming());
+        allow update: if isValidId(userId) && isValidId(taskKey) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidDailyTask(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'claimed', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(taskKey) && isOwner(userId);
+      }
+
+      // Subcollection: activityLogs
+      match /activityLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(logId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'type', 'languageCode', 'title', 'detail', 'score', 'xpEarned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'languageCode', 'title', 'detail', 'score', 'xpEarned', 'createdAt', 'updatedAt']) &&
+                         isValidActivityLog(incoming());
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      // Subcollection: conversations
+      match /conversations/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'languageCode', 'persona', 'topic', 'level', 'summary', 'messages', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'languageCode', 'persona', 'topic', 'level', 'summary', 'messages', 'createdAt', 'updatedAt']) &&
+                         isValidConversation(incoming());
+        allow update: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidConversation(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['summary', 'messages', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      // Subcollection: friends
+      match /friends/{friendId} {
+        allow get: if isValidId(userId) && isValidId(friendId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(friendId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'friendUid', 'friendName', 'friendLanguage', 'friendXp', 'friendStreak', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'friendUid', 'friendName', 'friendLanguage', 'friendXp', 'friendStreak', 'createdAt', 'updatedAt']) &&
+                         isValidFriend(incoming());
+        allow update: if isValidId(userId) && isValidId(friendId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFriend(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['friendXp', 'friendStreak', 'friendLanguage', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(friendId) && isOwner(userId);
+      }
+
+      // Subcollection: achievements
+      match /achievements/{achievementId} {
+        allow get: if isValidId(userId) && isValidId(achievementId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(achievementId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'badgeId', 'title', 'xpReward', 'unlockedDate', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'badgeId', 'title', 'xpReward', 'unlockedDate', 'createdAt', 'updatedAt']) &&
+                         isValidAchievement(incoming());
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(achievementId) && isOwner(userId);
+      }
+
+      // Subcollection: notifications
+      match /notifications/{notifId} {
+        allow get: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(notifId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'body', 'category', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'body', 'category', 'read', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming());
+        allow update: if isValidId(userId) && isValidId(notifId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidNotification(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+      }
+    }
+
+    // --- Public Opt-In Leaderboard ---
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().visible == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && existing().visible == true;
+
+      allow create: if isValidId(entryId) &&
+                       isOwner(entryId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'targetLanguageCode', 'cefrLevel', 'xp', 'dailyXp', 'weeklyXp', 'streakDays', 'league', 'visible', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'targetLanguageCode', 'cefrLevel', 'xp', 'dailyXp', 'weeklyXp', 'streakDays', 'league', 'visible', 'createdAt', 'updatedAt']) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isValidId(entryId) &&
+                       isOwner(entryId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'targetLanguageCode', 'cefrLevel', 'xp', 'dailyXp', 'weeklyXp', 'streakDays', 'league', 'visible', 'updatedAt']);
+
+      allow delete: if isValidId(entryId) && isOwner(entryId);
+    }
+
+    // --- Admin Custom Curriculum Content ---
+    match /customContent/{contentId} {
+      allow get: if isValidId(contentId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdminEmail());
+
+      allow create: if isValidId(contentId) &&
+                       isAdmin() &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'contentType', 'languageCode', 'title', 'body', 'translation', 'level', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'contentType', 'languageCode', 'title', 'body', 'translation', 'level', 'published', 'createdAt', 'updatedAt']) &&
+                       isValidCustomContent(incoming());
+
+      allow update: if isValidId(contentId) &&
+                       isAdmin() &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCustomContent(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['contentType', 'languageCode', 'title', 'body', 'translation', 'level', 'published', 'updatedAt']);
+
+      allow delete: if isValidId(contentId) && isAdmin();
+    }
+
+    // --- User Content Reports ---
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdminEmail());
+
+      allow create: if isValidId(reportId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll(['userId', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidReport(incoming());
+
+      allow update: if isValidId(reportId) &&
+                       isAdmin() &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidReport(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // --- Admin Registry ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

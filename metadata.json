@@ -1,0 +1,6 @@
+{
+  "name": "AI Language Learning",
+  "description": "Free interactive AI-powered language learning Android app with structured lessons, live voice conversation, pronunciation analysis, games, stories, vocabulary SRS, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

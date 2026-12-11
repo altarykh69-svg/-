@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated learner profile, language preferences, XP, hearts, streak, and settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "nativeLanguageCode": { "type": "string" },
+        "activeTargetLanguageCode": { "type": "string" },
+        "enrolledLanguages": { "type": "array" },
+        "cefrLevel": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
+        "placementCompleted": { "type": "boolean" },
+        "xp": { "type": "integer" },
+        "hearts": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "streakFreezeCount": { "type": "integer" },
+        "lastActiveDate": { "type": "string" },
+        "lessonsCompletedCount": { "type": "integer" },
+        "wordsLearnedCount": { "type": "integer" },
+        "leaderboardOptIn": { "type": "boolean" },
+        "league": { "type": "string" },
+        "notificationsEnabled": { "type": "boolean" },
+        "reminderHour": { "type": "integer" },
+        "reminderMinute": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "displayName", "nativeLanguageCode", "activeTargetLanguageCode",
+        "enrolledLanguages", "cefrLevel", "placementCompleted", "xp", "hearts",
+        "streakDays", "streakFreezeCount", "lastActiveDate", "lessonsCompletedCount",
+        "wordsLearnedCount", "leaderboardOptIn", "league", "notificationsEnabled",
+        "reminderHour", "reminderMinute", "createdAt", "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Opt-in public leaderboard summary for competitive leagues.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "targetLanguageCode": { "type": "string" },
+        "cefrLevel": { "type": "string" },
+        "xp": { "type": "integer" },
+        "dailyXp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "league": { "type": "string" },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "displayName", "targetLanguageCode", "cefrLevel",
+        "xp", "dailyXp", "weeklyXp", "streakDays", "league", "visible",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Per-lesson and test completion record for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "unitId": { "type": "string" },
+        "lessonId": { "type": "string" },
+        "scorePercent": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "attempts": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "languageCode", "unitId", "lessonId", "scorePercent", "xpEarned", "completed", "attempts", "createdAt", "updatedAt"]
+    },
+    "UserVocabulary": {
+      "title": "UserVocabulary",
+      "description": "Personal dictionary entry with Spaced Repetition metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "term": { "type": "string" },
+        "translation": { "type": "string" },
+        "phonetic": { "type": "string" },
+        "exampleSentence": { "type": "string" },
+        "topic": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "favorite": { "type": "boolean" },
+        "srsIntervalDays": { "type": "integer" },
+        "srsEaseFactor": { "type": "number" },
+        "nextReviewEpochDay": { "type": "integer" },
+        "reviewCount": { "type": "integer" },
+        "learnedDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "languageCode", "term", "translation", "phonetic", "exampleSentence",
+        "topic", "difficulty", "favorite", "srsIntervalDays", "srsEaseFactor",
+        "nextReviewEpochDay", "reviewCount", "learnedDate", "createdAt", "updatedAt"
+      ]
+    },
+    "DailyTaskProgress": {
+      "title": "DailyTaskProgress",
+      "description": "Daily and weekly learning task progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "progress": { "type": "integer" },
+        "target": { "type": "integer" },
+        "claimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskId", "dateKey", "progress", "target", "claimed", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Historical log of lessons, speaking scores, tests, certificates, and mistakes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "score": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "languageCode", "title", "detail", "score", "xpEarned", "createdAt", "updatedAt"]
+    },
+    "ConversationSession": {
+      "title": "ConversationSession",
+      "description": "Saved AI voice/text conversation transcript and summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "persona": { "type": "string" },
+        "topic": { "type": "string" },
+        "level": { "type": "string" },
+        "summary": { "type": "string" },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "languageCode", "persona", "topic", "level", "summary", "messages", "createdAt", "updatedAt"]
+    },
+    "FriendConnection": {
+      "title": "FriendConnection",
+      "description": "Friend record for tracking learning progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "friendUid": { "type": "string" },
+        "friendName": { "type": "string" },
+        "friendLanguage": { "type": "string" },
+        "friendXp": { "type": "integer" },
+        "friendStreak": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "friendUid", "friendName", "friendLanguage", "friendXp", "friendStreak", "createdAt", "updatedAt"]
+    },
+    "UserAchievement": {
+      "title": "UserAchievement",
+      "description": "Unlocked free achievement badge.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "badgeId": { "type": "string" },
+        "title": { "type": "string" },
+        "xpReward": { "type": "integer" },
+        "unlockedDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "badgeId", "title", "xpReward", "unlockedDate", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification entry for achievements, league promotions, and reminders.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "category", "read", "createdAt", "updatedAt"]
+    },
+    "AdminCustomContent": {
+      "title": "AdminCustomContent",
+      "description": "Dynamic lessons, questions, stories, or languages published via Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "contentType": { "type": "string", "enum": ["lesson", "question", "story", "language"] },
+        "languageCode": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "translation": { "type": "string" },
+        "level": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "contentType", "languageCode", "title", "body", "translation", "level", "published", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "User-submitted report on lessons or questions reviewed by admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only learner profile and progress summary."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public opt-in leaderboard entries."
+    },
+    "/users/{userId}/lessonProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "User's lesson and test progress."
+    },
+    "/users/{userId}/vocabulary/{wordId}": {
+      "schema": { "$ref": "#/entities/UserVocabulary" },
+      "description": "User's personal dictionary and SRS review schedule."
+    },
+    "/users/{userId}/dailyTasks/{taskKey}": {
+      "schema": { "$ref": "#/entities/DailyTaskProgress" },
+      "description": "Daily and weekly quests."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Activity, speaking, test, certificate, and mistake records."
+    },
+    "/users/{userId}/conversations/{sessionId}": {
+      "schema": { "$ref": "#/entities/ConversationSession" },
+      "description": "Saved AI voice and text tutoring sessions."
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "#/entities/FriendConnection" },
+      "description": "Followed friends list."
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/UserAchievement" },
+      "description": "Unlocked achievement badges."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "In-app notifications."
+    },
+    "/customContent/{contentId}": {
+      "schema": { "$ref": "#/entities/AdminCustomContent" },
+      "description": "Admin-managed dynamic curriculum content."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "User reports reviewed by admins."
+    }
+  }
+}
